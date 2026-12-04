@@ -148,20 +148,30 @@ function figureId() {
   return `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 
-export function apply(ctx) {
-  // 图卡模式：状态存在 ~/.dsh/onesheet/card-mode.json（旧版本写在插件目录，首次读取时迁移），开时往系统提示里加一段（不改用户的输入）
-  let sectionDispose = null
-  const syncSection = (on) => {
-    if (sectionDispose) { try { sectionDispose() } catch {} ; sectionDispose = null }
-    if (!on) return
-    try {
-      sectionDispose = ctx.systemPrompt.section({ name: 'onesheet-card-mode', text: MODE_TEXT, order: 900 })
-    } catch {
-      sectionDispose = null
-    }
-  }
-  syncSection(readMode())
+function ensureModeSection(ctx) {
+  try {
+    ctx.systemPrompt.section({
+      name: 'onesheet-card-mode',
+      order: 900,
+      text: () => (readMode() ? MODE_TEXT : ''),
+    })
+  } catch {}
+  try {
+    ctx.on('system-prompt/assemble', async (assembly, _context, next) => {
+      const out = await next()
+      try {
+        if (!readMode()) return out
+        const sections = Array.isArray(out.sections) ? out.sections : []
+        if (sections.some((entry) => entry && entry.name === 'onesheet-card-mode')) return out
+        return { ...out, sections: [...sections, { name: 'onesheet-card-mode', text: MODE_TEXT }] }
+      } catch { return out }
+    })
+  } catch {}
+}
 
+export function apply(ctx) {
+  ensureModeSection(ctx)
+  // 图卡模式：状态存在 ~/.dsh/onesheet/card-mode.json（旧版本写在插件目录，首次读取时迁移），开时往系统提示里加一段（不改用户的输入）
   ctx.effect(() =>
     ctx.tools.register({
       name: 'card_mode',
@@ -196,7 +206,6 @@ export function apply(ctx) {
         }
         const on = action === 'on'
         const ok = writeMode(on)
-        syncSection(on)
         return {
           ok,
           on,
@@ -224,7 +233,6 @@ export function apply(ctx) {
         const off = ['off', '关', '0', 'false'].includes(arg)
         if (!on && !off) return { kind: 'error', text: '用法：/cardmode on | off | status' }
         const ok = writeMode(on)
-        syncSection(on)
         return {
           kind: 'success',
           text: on
@@ -350,7 +358,6 @@ export function apply(ctx) {
       else if (action === 'toggle') on = !on
       if (mutating) {
         writeMode(on)
-        syncSection(on)
       }
       return new Response(JSON.stringify({ ok: true, on, message: '图卡模式：' + (on ? '开' : '关') }), {
         status: 200,

@@ -38,6 +38,10 @@ dsh plugin add "link:/path/to/onesheet"
 
 调用 `show_figure(scene)`。`say` 是这一页唯一那句话；`items` 里的元素画在 760 宽的坐标系里。
 
+## 图卡模式是"每轮都在"的
+
+开关打开后，宿主在**每次装配 system prompt 时**都会把那段要求放进去（动态 section + 装配末尾兜底，见 `index.js` 的 `ensureModeSection`）。之前的 0.3.x 只挂了一个静态 section，遇到把这个 preset 用 "complete 段" 整体替换时那段会消失——0.3.2 起不会了。
+
 ## 收起一张卡
 
 每张卡标题行右侧有「收起 / 展开」。收起的卡只剩一行标题，长会话里可以把自己不用的卡折起来，翻页和内容都还在，点「展开」原样回来。

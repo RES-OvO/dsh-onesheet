@@ -578,21 +578,23 @@ window.__ModuleLoader__.load({
       pill.textContent = on ? '图卡 · 开' : '图卡 · 关'
 
       pill.classList.toggle('fk-mode-on', on)
-      // 启动时问一次宿主，别让本地缓存的标签和真实状态漂移
+      // 和宿主对一次状态（启动时 + 每 15 秒）：别让本地缓存的标签和真实状态漂移
+      const syncStatus = async () => {
+        try {
+          const r = await fetch('/api/onesheet/cardmode', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'status' }),
+            credentials: 'same-origin',
+          })
+          const payload = await r.json()
+          if (payload && payload.ok) setPillUi(payload.on ? '1' : '0')
+        } catch {}
+      }
       if (!window.__fkModeSynced) {
         window.__fkModeSynced = true
-        void (async () => {
-          try {
-            const r = await fetch('/api/onesheet/cardmode', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ action: 'status' }),
-              credentials: 'same-origin',
-            })
-            const payload = await r.json()
-            if (payload && payload.ok) setPillUi(payload.on ? '1' : '0')
-          } catch {}
-        })()
+        void syncStatus()
+        window.setInterval(() => { void syncStatus() }, 15000)
       }
     }
 
