@@ -5,6 +5,14 @@
 在 DSH 对话的正文流里画「能翻页、能点」的图卡：一页只讲一个变化，点「下一步」就像跟着图走一遍。
 点方框会把那一格引用进输入框（不直接发送）；每张卡的页脚有「地图」入口，能列出这段会话里画过的卡。
 
+![示例卡](./docs/card.png)
+
+*一张卡：一页一个变化，黄圈只圈当前这一步，页脚有「地图」入口；点方框会把那一格引用进输入框。*
+
+![图卡模式开关](./docs/pill.png)
+
+*输入框左下角的「图卡 · 开/关」胶囊，点一下就切。*
+
 ## 安装
 
 ```bash
@@ -86,15 +94,18 @@ dsh plugin add "link:/path/to/onesheet"
 - 用到的宿主能力：`tools` / `systemPrompt.section` / `commands.register` / `connection.registerFetchRoute` / `slots.register`（`tool.call.toolview`）。
   这些不是稳定公开 API，升级 DSH 后请跑一遍 `browser-check`。
 
-## 开发（只有克隆仓库时才需要）
+## 开发
+
+插件本体之外还有一个开发工作区（仓库外的 `figkit/`）：场景样例、静态体检 `check-cards.mjs`、浏览器验收 `browser-check.mjs`。
 
 ```bash
-node check-cards.mjs                  # 静态体检：内联 SVG + 场景文件
-node browser-check.mjs --port 51539   # 真浏览器验收（需要本机 DSH + Edge）
+node figkit/check-cards.mjs                        # 静态体检：内联 SVG + 场景文件
+node figkit/browser-check.mjs --port 51539 \
+  --shot docs/card.png --shot-pill docs/pill.png   # 真浏览器验收（会顺便出 README 截图）
 ```
 
-`browser-check.mjs` 会签一个 `dsh-auth-*` cookie 进本机 GUI，断言卡片渲染、翻页、地图、胶囊、窄窗；
-它依赖本机 `~/.dsh/.credentials.yaml`，**普通用户不需要运行**。
+`browser-check.mjs` 会自己签一个 `dsh-auth-*` cookie 进本机 GUI，断言卡片渲染、翻页、地图、胶囊、窄窗；
+它依赖本机 `~/.dsh/.credentials.yaml` 和 Windows 上的 Edge，**普通用户不需要运行**。
 
 ## 许可
 
