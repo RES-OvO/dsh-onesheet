@@ -1,0 +1,101 @@
+# OneSheet · 图卡
+
+> Draw paged, clickable diagrams right inside a DSH conversation. (中文文档在下面)
+
+在 DSH 对话的正文流里画「能翻页、能点」的图卡：一页只讲一个变化，点「下一步」就像跟着图走一遍。
+点方框会把那一格引用进输入框（不直接发送）；每张卡的页脚有「地图」入口，能列出这段会话里画过的卡。
+
+## 安装
+
+```bash
+# 在 DSH 里装（推荐，profile 里会写成 link 或依赖）
+dsh plugin add dsh-onesheet
+
+# 或者从本地开发目录装
+dsh plugin add "link:/path/to/onesheet"
+```
+
+装完 `plugin_manager` 里应能看到 `dsh-onesheet`，工具列表里出现 `show_figure` 与 `card_mode`。
+宿主改动（`index.js`）要重启 DSH 才生效；面板改动（`client.js`）刷新页面即可。
+
+## 5 行上手
+
+```json
+{ "title": "启动.bat 现在是怎么跑起来的", "w": 760, "h": 180,
+  "steps": [
+    { "say": "双击之后，cmd 先按 GBK 读这个文件。", "items": [
+      { "k": "box", "x": 20, "y": 20, "w": 200, "h": 76, "t": "双击 启动.bat", "ring": true } ] }
+  ] }
+```
+
+调用 `show_figure(scene)`。`say` 是这一页唯一那句话；`items` 里的元素画在 760 宽的坐标系里。
+
+## 两种画法
+
+**A. 元素式**（`items`）
+
+| k | 字段 | 说明 |
+| --- | --- | --- |
+| `box` | `x y w h t sub ring` | 方框；`ring:true` = 这一页给它套黄圈 |
+| `arrow` | `x1 y1 x2 y2` | 直线箭头（前面各页的箭头会累积） |
+| `text` | `x y w h t` | 纯文字块 |
+| `circle` | `x y r t` | 圆点 |
+
+**B. 整图式**（顶层 `view`，旧名 `svg`，≤12000 字）
+
+一条 `<svg viewBox="0 0 760 h">`，用 `data-step` / `data-say` 控制每样东西第几页出现：
+
+- `data-step="3"` —— 从第 3 页起一直在；`data-step="2-3"` —— 只在 2–3 页
+- `data-say="3"` —— 只在第 3 页出现（翻过去就隐藏，不再变淡）
+- `data-dim="2"` —— 从第 3 页起淡到 32%（讲完的历史留个影子）
+- `data-name="8255"` —— 这一组可点；点击回传里带 `element: "8255"`
+- `data-go="2"` —— 点它跳回第 2 页
+
+渲染前会去掉 `<script>`、`on*=` 和 `javascript:`。颜色用 `--dsw-alias-*` 变量，深色模式自动适配。
+
+## 尺寸与密度
+
+- 宽度按 **760** 设计（对话列就这么宽），不要画 1100 让别人帮你缩小；画不下就拆页。
+- 高度按内容给，别留大片空白；一页 6–7 行文字 + 一个小图比较合适。
+- 默认**累积**：后面各页只往上加东西，不要挪已有坐标（挪了会叠重影）。要换布局给那一页加 `"fresh": true`。
+- `steps` 1–12 页；每页元素 ≤ 40。
+- 顶层 `sub` 会顶掉工具行标题（参数按字母序，`sub` 在 `title` 前），**通常别传**。
+
+## 点起来的规矩
+
+- 点框 → 卡底出现引用，并插入输入框（`insertIntoComposer`，不发送）。
+- 点空白 → 只回页号。
+- 收到 `figure_click` 时的接话顺序：先认位置 → 再讲那一格（一两句）→ 停住。
+
+## 图卡模式开关
+
+- 输入框左下角有「图卡 · 开/关」胶囊：点它切模式，状态存在 `~/.dsh/onesheet/card-mode.json`。
+- 开着时，宿主往系统提示里加一段：本轮回答只用一张卡、话全写进图里。
+- 也可以敲斜杠命令：`/cardmode on|off|status`。
+- 模式在**每轮开头**固定：中途关掉，这一轮仍按开走。
+
+## 已知限制
+
+- 每轮开头读一次模式；中途切换下一轮才生效。
+- 地图只列「已经渲染到页面过」的卡，不是全会话全量。
+- 点击引用走的是编辑器插入；DSH 结构大改时可能失效（会退化成复制到剪贴板并在卡底提示）。
+
+## 兼容性
+
+- 需要 DSH 0.2.x（`peerDependencies` 里是 `@deepseek-ai/cordis ~4.1.0`）。
+- 用到的宿主能力：`tools` / `systemPrompt.section` / `commands.register` / `connection.registerFetchRoute` / `slots.register`（`tool.call.toolview`）。
+  这些不是稳定公开 API，升级 DSH 后请跑一遍 `browser-check`。
+
+## 开发（只有克隆仓库时才需要）
+
+```bash
+node check-cards.mjs                  # 静态体检：内联 SVG + 场景文件
+node browser-check.mjs --port 51539   # 真浏览器验收（需要本机 DSH + Edge）
+```
+
+`browser-check.mjs` 会签一个 `dsh-auth-*` cookie 进本机 GUI，断言卡片渲染、翻页、地图、胶囊、窄窗；
+它依赖本机 `~/.dsh/.credentials.yaml`，**普通用户不需要运行**。
+
+## 许可
+
+MIT，见 [LICENSE](./LICENSE)。
