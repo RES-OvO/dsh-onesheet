@@ -94,6 +94,10 @@ window.__ModuleLoader__.load({
 .fk-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .fk-title{font-size:15px;font-weight:700;color:var(--dsw-alias-label-primary);line-height:1.4}
 .fk-sub{font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.fk-fold{margin-left:auto;padding:2px 9px;border-radius:99px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font:11px/1.5 system-ui;cursor:pointer;opacity:.75}
+.fk-fold:hover{opacity:1;border-color:#f5c74a;color:var(--dsw-alias-label-primary)}
+.fk-collapsed{padding-top:14px!important;padding-bottom:14px!important}
+.fk-collapsed .fk-stage,.fk-collapsed .fk-say,.fk-collapsed .fk-foot,.fk-collapsed .fk-hint,.fk-collapsed .fk-map-row{display:none!important}
 .fk-stage{position:relative;width:100%;margin-top:12px}
 .fk-item{position:absolute;box-sizing:border-box;animation:fk-in .34s ease-out both}
 .fk-box{border:0 solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-2);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6px;overflow:visible}
@@ -752,6 +756,7 @@ window.__ModuleLoader__.load({
       // 引用兜底：插入失败时，在卡底显示一段已被选中的文字，Ctrl+C 就能拿走
       const [quote, setQuote] = useState('')
       const quoteRef = useRef(null)
+      const [collapsed, setCollapsed] = useState(false)
       useEffect(() => {
         try { if (typeof window !== 'undefined' && window.__fkMapTick) window.__fkMapTick() } catch {}
       }, [])
@@ -973,7 +978,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
-          className: svgMode ? 'fk-card fk-doc' : 'fk-card',
+          className: (svgMode ? 'fk-card fk-doc' : 'fk-card') + (collapsed ? ' fk-collapsed' : ''),
           tabIndex: 0,
           style: {
             padding: `${px(26)} ${px(26)} ${px(18)}`,
@@ -989,6 +994,18 @@ window.__ModuleLoader__.load({
           { className: 'fk-head', style: { gap: px(10) } },
           h('div', { className: 'fk-title', style: { fontSize: px(21) } }, scene.title),
           scene.sub ? h('div', { className: 'fk-sub', style: { fontSize: px(13) } }, scene.sub) : null,
+          h(
+            'button',
+            {
+              className: 'fk-fold',
+              title: collapsed ? '展开这张' : '收起这张（只留标题）',
+              onClick: (event) => {
+                if (event && event.stopPropagation) event.stopPropagation()
+                setCollapsed((value) => !value)
+              },
+            },
+            collapsed ? '展开' : '收起',
+          ),
         ),
         h(
           'div',
