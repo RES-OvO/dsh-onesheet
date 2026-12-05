@@ -117,6 +117,8 @@ window.__ModuleLoader__.load({
 .fk-svg [data-note-for]{display:none}
 .fk-svg [data-note-for=""]{display:block}
 .fk-svg [data-name],.fk-svg [data-go]{cursor:pointer}
+.fk-box[data-name],.fk-box[data-go]{cursor:pointer}
+.fk-box[data-name]:hover,.fk-box[data-go]:hover{border-color:#f5c74a!important;box-shadow:0 0 0 2px rgba(245,199,74,.35)}
     .fk-svg [data-name]:hover>rect,.fk-svg [data-go]:hover>rect{stroke:#f5c74a!important;stroke-width:2.2!important}
     .fk-svg [data-name]:hover,.fk-svg [data-go]:hover{filter:brightness(.97);outline:2px dashed #f5c74a;outline-offset:2px}
     .fk-svg [data-name]:hover,.fk-svg [data-go]:hover{filter:brightness(.985)}
@@ -828,6 +830,33 @@ window.__ModuleLoader__.load({
           el.insertBefore(title, el.firstChild)
         })
         revealSvg(root, safePage)
+        if (!root.dataset.fkHover) {
+          root.dataset.fkHover = '1'
+          const paint = (el, on) => {
+            if (!el) return
+            const shape = el.querySelector('rect,ellipse,path,circle')
+            if (!shape) return
+            if (on) {
+              if (!shape.dataset.fkStroke) {
+                shape.dataset.fkStroke = shape.style.stroke || ''
+                shape.dataset.fkWidth = shape.style.strokeWidth || ''
+              }
+              shape.style.stroke = '#f5c74a'
+              shape.style.strokeWidth = '2.4'
+            } else {
+              shape.style.stroke = shape.dataset.fkStroke || ''
+              shape.style.strokeWidth = shape.dataset.fkWidth || ''
+            }
+          }
+          root.addEventListener('pointerover', (e) => {
+            const g = e.target && e.target.closest ? e.target.closest('[data-name],[data-go]') : null
+            if (g && root.contains(g)) paint(g, true)
+          })
+          root.addEventListener('pointerout', (e) => {
+            const g = e.target && e.target.closest ? e.target.closest('[data-name],[data-go]') : null
+            if (g && root.contains(g)) paint(g, false)
+          })
+        }
         return undefined
       }, [svgMode, scene, safePage])
 
