@@ -61,7 +61,6 @@ function normalizeItem(raw, index, width, height) {
       r: num(raw.r, 12, 2, Math.max(width, height)),
       t: text(raw.t, 40),
       ring: raw.ring === true,
-    state: raw.state === 'wrong' || raw.state === 'missing' ? raw.state : undefined,
       state: raw.state === 'wrong' || raw.state === 'missing' ? raw.state : undefined,
     }
   }
@@ -111,6 +110,7 @@ function normalize(args) {
     sub: text(args.sub, 120),
     w: width,
     h: height,
+    replace: args.replace === true || args.replace === 'last' || args.replace === 'prev' ? 'last' : undefined,
     // 顶层整图：优先新名字 view（字母序在 title 之后，不顶工具行标题），兼容旧名字 svg。
     svg: (() => {
       const raw = typeof args.view === 'string' ? args.view : typeof args.svg === 'string' ? args.svg : undefined
@@ -267,6 +267,7 @@ export function apply(ctx) {
             sub: { type: 'string', description: '可选副标题。注意：工具行那行字会优先显示它、把 title 挤掉（参数按字母序序列化时 sub 排在 title 前面），所以只在不介意工具行标题时用；通常把补充说明写进每页的 say 或 note。' },
             w: { type: 'number', description: '设计宽度，默认 760；不要超过 800，宽了就拆页' },
             h: { type: 'number', description: '设计高度，默认 300' },
+            replace: { type: 'boolean', description: '可选：true = 画这张的同时把上一张卡直接删掉（不显示、不留痕），用于「刚才那张画错了，重画一遍」。刷新页面后那张会回来。' },
             svg: { type: 'string', description: '可选（旧名，仍可用；新代码请用 view）：整张图只给这一张 SVG。' },
             view: { type: 'string', description: '可选：整张图只给这一张 SVG（viewBox 写 "0 0 w h"，与 w/h 一致，内联样式，不写脚本，≤12KB）。给了它就不再画 items，翻页只是显隐：data-step="3" 从第 3 页起一直在，data-step="2-3" 只在第 2 到第 3 页，data-say="3" 从第 3 页出现、翻过去变淡。把每页的话写成 <text> 放进 data-say 组里，话就贴在图里（此时底部不再重复显示 say）；没标属性的元素一直都显示。' },
             steps: {

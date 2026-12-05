@@ -92,6 +92,7 @@ window.__ModuleLoader__.load({
     //#region 样式（只注入一次，卸载时摘掉）
 
     const CSS = `
+.fk-card.fk-removed{display:none!important}
 .fk-card{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);border-radius:16px;padding:18px 20px 14px;margin:6px 0;box-sizing:border-box}
 .fk-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .fk-title{font-size:15px;font-weight:700;color:var(--dsw-alias-label-primary);line-height:1.4}
@@ -118,7 +119,7 @@ window.__ModuleLoader__.load({
 /* note */
 .fk-svg [data-note-for]{display:none}
 .fk-svg [data-note-for=""]{display:block}
-.fk-svg [data-name],.fk-svg [data-go]{cursor:pointer}
+.fk-svg [data-name],.fk-svg [data-go],.fk-svg svg text{cursor:pointer}
 .fk-box[data-name],.fk-box[data-go]{cursor:pointer}
 .fk-box[data-name]:hover,.fk-box[data-go]:hover{border-color:#f5c74a!important;box-shadow:0 0 0 2px rgba(245,199,74,.35)}
     .fk-svg [data-name]:hover>rect,.fk-svg [data-go]:hover>rect{stroke:#f5c74a!important;stroke-width:2.2!important}
@@ -191,6 +192,8 @@ window.__ModuleLoader__.load({
     //#endregion
 
     const PAGE_CACHE = new Map()
+    // 被后来者折掉的卡：cardKey（node.id|title）集合，跨重挂载保留
+    const SUPERSEDED = new Set()
 
     const DEMO = {
       title: '图卡自检',
@@ -938,7 +941,7 @@ window.__ModuleLoader__.load({
     }
 
     function FigureCard(props) {
-      const { phase, block, send, demo, t, node } = props
+      const { phase, block, demo, t, node } = props
       const scene = useMemo(
         // 优先读工具调用参数（参数里带一切，包括顶层 view/svg）；没有 block 时才退回宿主写的节点数据。
         () => (demo === true ? DEMO : demo && typeof demo === 'object' ? demo : (block ? readScene(block) || (node && node.data && node.data.scene) : node && node.data && node.data.scene)),
@@ -946,6 +949,24 @@ window.__ModuleLoader__.load({
         [block && block.callId, demo, node && node.id],
       )
       const cardKey = (node && node.id ? String(node.id) : block && block.callId ? block.callId : demo ? 'demo' : 'card') + '|' + (scene ? scene.title : '')
+      const rootRef = useRef(null)
+      const [removed, setRemoved] = useState(() => SUPERSEDED.has(cardKey))
+      // 折旧卡：本卡声明 replace 时，把文档顺序里紧挨着它、还在显示的那张卡直接删掉（display:none）；
+      // 记进 SUPERSEDED，那张卡重新挂载时也不会回来（刷新页面才丢）。
+      useEffect(() => {
+        if (!scene || scene.replace !== 'last') return
+        const el = rootRef.current
+        if (!el) return
+        const all = Array.from(doc.querySelectorAll('.fk-card'))
+        const at = all.indexOf(el)
+        for (let i = (at < 0 ? all.length : at) - 1; i >= 0; i -= 1) {
+          const key = all[i].getAttribute('data-fk-key')
+          if (!key) continue
+          all[i].classList.add('fk-removed')
+          SUPERSEDED.add(key)
+          break
+        }
+      }, [scene && scene.replace])
       const [page, setPageRaw] = useState(() => PAGE_CACHE.get(cardKey) || 0)
       const [width, setWidth] = useState(0)
       const [status, setStatus] = useState('')
@@ -1052,6 +1073,26 @@ window.__ModuleLoader__.load({
           }
           const paint = (el, on) => {
             if (!el) return
+            if (el.tagName === 'text') {
+              // 纯文字行（view 模式的常见情形）：底带插在它的父节点里，别塞进 <text> 内部
+              if (!on) return
+              const parent = el.parentNode
+              if (!parent || parent.querySelector('[data-fk-band="text"]')) return
+              try {
+                const box = el.getBBox()
+                const band = window.document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+                band.setAttribute('data-fk-band', 'text')
+                band.setAttribute('x', String(box.x - 4))
+                band.setAttribute('y', String(box.y - 1))
+                band.setAttribute('width', String(box.width + 8))
+                band.setAttribute('height', String(box.height + 4))
+                band.setAttribute('rx', '3')
+                band.setAttribute('fill', 'rgba(245,199,74,.22)')
+                band.setAttribute('pointer-events', 'none')
+                parent.insertBefore(band, el)
+              } catch (error) { /* 隐藏元素量不到 bbox */ }
+              return
+            }
             const shape = el.querySelector('rect:not([data-fk-band]),ellipse,path,circle')
             const band = el.querySelector('[data-fk-band]')
             if (!on) {
@@ -1089,12 +1130,26 @@ window.__ModuleLoader__.load({
             } catch (error) { /* getBBox 在隐藏元素上会抛，忽略 */ }
           }
           root.addEventListener('pointerover', (e) => {
-            const g = e.target && e.target.closest ? e.target.closest('[data-name],[data-go]') : null
-            if (g && root.contains(g)) paint(g, true)
+            const pick = (node) => {
+              if (!node || !node.closest) return null
+              const named = node.closest('[data-name],[data-go]')
+              if (named && root.contains(named)) return named
+              const line = node.closest('text')
+              return line && root.contains(line) ? line : null
+            }
+            const g = pick(e.target)
+            if (g) paint(g, true)
           })
           root.addEventListener('pointerout', (e) => {
-            const g = e.target && e.target.closest ? e.target.closest('[data-name],[data-go]') : null
-            if (g && root.contains(g)) paint(g, false)
+            const pickOut = (node) => {
+              if (!node || !node.closest) return null
+              const named = node.closest('[data-name],[data-go]')
+              if (named && root.contains(named)) return named
+              const line = node.closest('text')
+              return line && root.contains(line) ? line : null
+            }
+            const g = pickOut(e.target)
+            if (g) paint(g, false)
           })
           root.addEventListener('pointerleave', clearBands)
         }
@@ -1175,35 +1230,6 @@ window.__ModuleLoader__.load({
         return undefined
       }, [scene, safePage])
 
-      const click = useCallback(
-        (element) => {
-          if (!scene) return
-          const payload = {
-            type: 'figure_click',
-            figureId: (node && node.id) || (block && (block.callId || block.name)) || 'figure',
-            title: scene.title,
-            page: safePage + 1,
-            total: stepCount,
-          }
-          const page = scene.steps[safePage]
-          if (page && page.say) payload.say = page.say
-          if (element) payload.element = element
-          if (typeof send !== 'function') {
-            setStatus('这个位置拿不到发送通道')
-            return
-          }
-          setStatus('发送中…')
-          Promise.resolve(send(JSON.stringify(payload))).then(
-            () => {
-              setStatus('已把这一页发回会话')
-              setTimeout(() => setStatus((now) => (now === '已把这一页发回会话' ? '' : now)), 2400)
-            },
-            (error) => setStatus(`没发出去：${(error && error.message) || error}`),
-          )
-        },
-        [scene, node, block, safePage, stepCount, send],
-      )
-
       if (!scene) {
         return h(
           'div',
@@ -1250,7 +1276,9 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
-          className: (svgMode ? 'fk-card fk-doc' : 'fk-card') + (collapsed ? ' fk-collapsed' : ''),
+          className: (svgMode ? 'fk-card fk-doc' : 'fk-card') + (collapsed ? ' fk-collapsed' : '') + (removed ? ' fk-removed' : ''),
+          'data-fk-key': cardKey,
+          ref: rootRef,
           tabIndex: 0,
           style: {
             padding: `${px(26)} ${px(26)} ${px(18)}`,
@@ -1287,6 +1315,7 @@ window.__ModuleLoader__.load({
             'data-svg': svgMode || step.svg ? '1' : undefined,
             style: { marginTop: px(12), height: svgMode || step.svg ? 'auto' : stageHeight > 0 ? stageHeight : scene.h * 0.9 },
             onClick: (event) => {
+              try {
               // 点中的可能只是框里的字（字和框是兄弟节点），所以先按祖先找，
               // 找不到再用坐标在带 data-name 的元素里做一次命中测试，取面积最小的那个。
               const target = event && event.target
@@ -1308,7 +1337,7 @@ window.__ModuleLoader__.load({
                 })
                 holder = best
               }
-              const source = holder || (e.target && e.target.closest ? e.target.closest('text,g') : null)
+              const source = holder || (target && target.closest ? target.closest('text,g') : null)
               const name = source
                 ? (source.getAttribute && source.getAttribute('data-name') || (source.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 18))
                 : ''
@@ -1317,6 +1346,7 @@ window.__ModuleLoader__.load({
               if (go > 0) setPageRaw(go - 1)
               // 点卡片：把这一格的引用写进输入框（不替你发送），并给一个看得见的反馈
               const ref = '@图卡《' + (scene.title || '未命名') + '》第 ' + (safePage + 1) + ' 页' + (name ? ' · ' + name : '')
+              setQuote(ref)
               const how = insertIntoComposer(ref)
               if (holder) {
                 holder.classList.add('fk-hit')
@@ -1330,7 +1360,11 @@ window.__ModuleLoader__.load({
               } else {
                 setStatus('没找到输入框（Ctrl+R 后再点一次）')
               }
-              setTimeout(() => setStatus(''), 3200)
+              setTimeout(() => { setStatus(''); setQuote('') }, 3200)
+              } catch (error) {
+                // 事件里的异常会被 React 吞掉，界面上什么都不会变；至少留一行给人看
+                setStatus('[图卡] 点击出错：' + (error && error.message ? error.message : String(error)))
+              }
             },
             role: 'button',
             tabIndex: 0,
@@ -1417,8 +1451,8 @@ window.__ModuleLoader__.load({
         typeof location !== 'undefined' && /(?:^|[?&])figdebug=1/.test(location.search)
           ? h('div', { className: 'fk-hint', style: { fontSize: px(11) } }, 'scene keys: ' + Object.keys(scene || {}).join(',') + ' | svg=' + String(typeof (scene && scene.svg)) + ' len=' + String(scene && typeof scene.svg === 'string' ? scene.svg.length : 0))
           : svgMode && svgHasName
-            ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, '点方框 = 引用到输入框（v0.3.3）')
-            : stepCount > 1 ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, tr('hint', '← → 键也能翻 · v0.3.3')) : null,
+            ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, '点方框 = 引用到输入框（v' + VERSION + '）')
+            : stepCount > 1 ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, tr('hint', '← → 键也能翻 · v' + VERSION)) : null,
 
         status ? h('div', { className: 'fk-status', style: { fontSize: px(12) }, 'data-tone': tone }, status) : null,
       )
@@ -1426,15 +1460,8 @@ window.__ModuleLoader__.load({
 
     //#endregion
 
-    function sendText(ctx, sessionId) {
-      return async (text) => {
-        if (!sessionId) throw new Error('没有拿到 sessionId')
-        const binding = ctx.sessions.binding(sessionId)
-        const session = binding && binding.session
-        if (!session) throw new Error('会话还没准备好')
-        await session.prompt([{ type: 'text', text }], 'queue')
-      }
-    }
+    // 面板包里读不到 package.json，版本只能手写这一处；check-cards.mjs 会拿它和 package.json 对账。
+    const VERSION = '0.3.9'
 
     const NS = 'figure-kit'
 
@@ -1475,6 +1502,8 @@ window.__ModuleLoader__.load({
           sub: parsed.sub ? String(parsed.sub) : '',
           w: Number(parsed.w) || 760,
           h: Number(parsed.h) || 300,
+          // 折旧卡：'last' = 画这张的同时，把上一张卡折掉
+          replace: parsed.replace === true || parsed.replace === 'last' || parsed.replace === 'prev' ? 'last' : '',
           // 整图：新名字 view，兼容旧名字 svg —— 节点数据里必须带上，否则卡片只能拿到 items
           svg:
             typeof parsed.view === 'string' && parsed.view.trim()
@@ -1575,7 +1604,7 @@ window.__ModuleLoader__.load({
                   locale: NS,
                   inject: (sessionId) => {
                     if (typeof window !== 'undefined') window.__fkSessionId = sessionId
-                    return { send: sendText(ctx, sessionId) }
+                    return {}
                   },
                 },
                 FigureCard,
@@ -1602,7 +1631,7 @@ window.__ModuleLoader__.load({
                     name: SLOT,
                     key: 'todo_write',
                     locale: NS,
-                    inject: (sessionId) => ({ send: sendText(ctx, sessionId), demo }),
+                    inject: (sessionId) => ({ demo }),
                   },
                   FigureCard,
                 )
