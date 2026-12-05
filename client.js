@@ -847,41 +847,47 @@ window.__ModuleLoader__.load({
         revealSvg(root, safePage)
         if (!root.dataset.fkHover) {
           root.dataset.fkHover = '1'
+          const clearBands = () => {
+            // 底带是我们自己插的 rect，不排除它的话，"移出"会命中它而不是真正要还原的形状
+            root.querySelectorAll('[data-fk-band]').forEach((node) => node.remove())
+          }
           const paint = (el, on) => {
             if (!el) return
-            const shape = el.querySelector('rect,ellipse,path,circle')
-            if (!shape) {
-              // 纯文字的行/格：加一条淡黄底带，表示「这里可以点」
-              const old = el.querySelector('[data-fk-band]')
-              if (!on) { if (old) old.remove(); return }
-              if (old) return
-              try {
-                const box = el.getBBox()
-                const rect = window.document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-                rect.setAttribute('data-fk-band', '1')
-                rect.setAttribute('x', String(box.x - 6))
-                rect.setAttribute('y', String(box.y - 3))
-                rect.setAttribute('width', String(box.width + 12))
-                rect.setAttribute('height', String(box.height + 6))
-                rect.setAttribute('rx', '6')
-                rect.setAttribute('fill', 'rgba(245,199,74,.16)')
-                rect.setAttribute('stroke', 'none')
-                rect.setAttribute('pointer-events', 'none')
-                el.insertBefore(rect, el.firstChild)
-              } catch (error) { /* getBBox 在隐藏元素上会抛，忽略 */ }
+            const shape = el.querySelector('rect:not([data-fk-band]),ellipse,path,circle')
+            const band = el.querySelector('[data-fk-band]')
+            if (!on) {
+              if (band) band.remove()
+              if (shape && shape.dataset && shape.dataset.fkStroke !== undefined) {
+                shape.style.stroke = shape.dataset.fkStroke || ''
+                shape.style.strokeWidth = shape.dataset.fkWidth || ''
+              }
               return
             }
-            if (on) {
-              if (!shape.dataset.fkStroke) {
-                shape.dataset.fkStroke = shape.style.stroke || ''
-                shape.dataset.fkWidth = shape.style.strokeWidth || ''
+            if (band) return
+            if (shape) {
+              if (!shape.dataset.fkStroke || shape.dataset.fkStroke === '__set__') {
+                shape.dataset.fkStroke = shape.style.stroke || shape.getAttribute('stroke') || ''
+                shape.dataset.fkWidth = shape.style.strokeWidth || shape.getAttribute('stroke-width') || ''
+                shape.dataset.fkStroke = shape.dataset.fkStroke || '__empty__'
               }
               shape.style.stroke = '#f5c74a'
               shape.style.strokeWidth = '2.4'
-            } else {
-              shape.style.stroke = shape.dataset.fkStroke || ''
-              shape.style.strokeWidth = shape.dataset.fkWidth || ''
+              return
             }
+            try {
+              const box = el.getBBox()
+              const rect = window.document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+              rect.setAttribute('data-fk-band', '1')
+              rect.setAttribute('x', String(box.x - 6))
+              rect.setAttribute('y', String(box.y - 3))
+              rect.setAttribute('width', String(box.width + 12))
+              rect.setAttribute('height', String(box.height + 6))
+              rect.setAttribute('rx', '6')
+              rect.setAttribute('fill', 'rgba(245,199,74,.16)')
+              rect.setAttribute('stroke', 'none')
+              rect.setAttribute('pointer-events', 'none')
+              el.insertBefore(rect, el.firstChild)
+            } catch (error) { /* getBBox 在隐藏元素上会抛，忽略 */ }
           }
           root.addEventListener('pointerover', (e) => {
             const g = e.target && e.target.closest ? e.target.closest('[data-name],[data-go]') : null
@@ -891,6 +897,7 @@ window.__ModuleLoader__.load({
             const g = e.target && e.target.closest ? e.target.closest('[data-name],[data-go]') : null
             if (g && root.contains(g)) paint(g, false)
           })
+          root.addEventListener('pointerleave', clearBands)
         }
         return undefined
       }, [svgMode, scene, safePage])
