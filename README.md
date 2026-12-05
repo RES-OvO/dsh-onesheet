@@ -48,13 +48,32 @@ dsh plugin add "link:/path/to/onesheet"
 
 ## 数学公式（LaTeX）
 
-卡片 SVG 里给 `<text>` 加 `data-tex`，渲染时会用内联的 KaTeX 转成 MathML（不加载 KaTeX CSS/字体，靠浏览器原生 MathML 排版）：
+公式用 KaTeX 的 **HTML + CSS** 排版（CSS 与 20 个字体都以 base64 内嵌，离线也有 Computer Modern），
+不是浏览器原生 MathML —— 字距、分数线、根号、求和上下限都和 LaTeX 一致。
+
+### 整行公式（SVG）
 
 ```html
-<text x="30" y="100" data-tex="\sum_{i=1}^{n} x_i^2=\frac{n(n+1)(2n+1)}{6}" style="font:16px system-ui">…</text>
+<!-- 行内尺寸 -->
+<text x="30" y="100" data-tex="\sum_{i=1}^{n} x_i^2=\frac{n(n+1)(2n+1)}{6}" style="font:16px serif">…</text>
+
+<!-- 居中、大一号 -->
+<text x="30" y="160" data-tex="\int_0^1 f(x)\,dx" data-tex-mode="display" style="font:16px serif">…</text>
 ```
 
-矩阵、分式、求和上下限、希腊字母、`\begin{pmatrix}` 等都可用；KaTeX 解析失败时退回自带的极简转换器，再不行就保留原文字。
+### 文字里写 $…$（更省事）
+
+items 的 `t` / `sub`、每页的 `say` / `note`、以及任意 SVG `<text>` 的正文都认：
+
+```js
+{ k: "box",  t: "质能方程 $E=mc^2$", sub: "c 是光速" }
+{ k: "text", t: "设 $\sqrt{2}\approx 1.414$，而 $\frac{1}{2}$ 是一半" }
+{ k: "text", t: "$$\sum_{i=1}^{n} i=\frac{n(n+1)}{2}$$" }   // 独占一行的 display
+```
+
+矩阵、分式、求和上下限、希腊字母、`\begin{pmatrix}` 等都可用。要写真正的美元符号就转义成 `\$`；
+空公式、首尾带空白、跨行的 `$…$` 会被当成普通文字（防止「价格 $5 到 $9」这种误判）。
+KaTeX 解析失败时退回自带的极简转换器，再不行就保留原文字。
 
 ## 点击与悬停
 

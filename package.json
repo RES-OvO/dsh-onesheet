@@ -1,6 +1,6 @@
 {
   "name": "dsh-onesheet",
-  "version": "0.3.9",
+  "version": "0.4.0",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -13,6 +13,7 @@
     "cordis.patch.yml",
     "icon.svg",
     "README.md",
+    "DETAIL.md",
     "LICENSE",
     "docs"
   ],
