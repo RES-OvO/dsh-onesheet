@@ -1042,8 +1042,22 @@ window.__ModuleLoader__.load({
               // data-go="k"：点它直接跳到第 k 页（历史缩略卡用它回看）
               const go = holder ? Number(holder.getAttribute('data-go') || 0) : 0
               if (go > 0) setPageRaw(go - 1)
-              // 点卡片：把「你在看这一页的哪一格」发回会话（不写输入框、不替你发问题）
-              click(name || undefined)
+              // 点卡片：把这一格的引用写进输入框（不替你发送），并给一个看得见的反馈
+              const ref = '@图卡《' + (scene.title || '未命名') + '》第 ' + (safePage + 1) + ' 页' + (name ? ' · ' + name : '')
+              const how = insertIntoComposer(ref)
+              if (holder) {
+                holder.classList.add('fk-hit')
+                setTimeout(() => holder.classList.remove('fk-hit'), 900)
+              }
+              if (how === 'inserted') {
+                setQuote('')
+                setStatus('已放进输入框：' + ref)
+              } else if (how === 'copied') {
+                setStatus('已复制，粘贴进输入框：' + ref)
+              } else {
+                setStatus('没找到输入框（Ctrl+R 后再点一次）')
+              }
+              setTimeout(() => setStatus(''), 3200)
             },
             role: 'button',
             tabIndex: 0,
