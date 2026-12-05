@@ -234,6 +234,7 @@ window.__ModuleLoader__.load({
         return h('div', {
           className: 'fk-circle fk-item',
           'data-ring': item.ring ? '1' : '0',
+          'data-name': item.name || item.t || undefined,
           style: {
             left: Number(item.x) * scale,
             top: Number(item.y) * scale,
@@ -255,7 +256,7 @@ window.__ModuleLoader__.load({
       }
       const pick = (event) => {
         event.stopPropagation()
-        if (typeof onPick === 'function') onPick(item.t || item.sub || '')
+        if (typeof onPick === 'function') onPick(item.name || item.t || item.sub || '')
       }
       // 只有方框算「有身份的东西」，能点；文字和水印只是旁白，点了不该往回发消息
       if (item.k === 'text') {
@@ -778,6 +779,20 @@ window.__ModuleLoader__.load({
 
       const stepCount = scene ? scene.steps.length : 0
       const safePage = Math.min(page, Math.max(0, stepCount - 1))
+      // items 模式走这里：跟 SVG 模式一样写输入框，不再往会话里发消息
+      const pickQuote = (name) => {
+        const title = scene && scene.title ? scene.title : '这张图'
+        const ref = '@图卡《' + title + '》第 ' + (safePage + 1) + ' 页' + (name ? ' · ' + name : '')
+        const how = insertIntoComposer(ref)
+        setStatus(
+          how === 'inserted'
+            ? '已放进输入框：' + ref
+            : how === 'copied'
+              ? '已复制，粘进输入框：' + ref
+              : '没找到输入框（先 Ctrl+R 再点一次）',
+        )
+        window.setTimeout(() => setStatus(''), 3200)
+      }
       // 前面几页画过的东西留在图上（只把黄圈留给当前页），这样“一步一步走”才看得出累积。
       const accumulated = useMemo(() => {
         const list = []
@@ -1107,7 +1122,7 @@ window.__ModuleLoader__.load({
                   width,
                   height: scene.h,
                   scale,
-                  onPick: click,
+                  onPick: pickQuote,
                 }),
               ),
         ),
