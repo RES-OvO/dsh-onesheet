@@ -1173,8 +1173,8 @@ window.__ModuleLoader__.load({
         typeof location !== 'undefined' && /(?:^|[?&])figdebug=1/.test(location.search)
           ? h('div', { className: 'fk-hint', style: { fontSize: px(11) } }, 'scene keys: ' + Object.keys(scene || {}).join(',') + ' | svg=' + String(typeof (scene && scene.svg)) + ' len=' + String(scene && typeof scene.svg === 'string' ? scene.svg.length : 0))
           : svgMode && svgHasName
-            ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, '点任意方框 = 把这一格引用到输入框')
-            : stepCount > 1 ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, tr('hint', '← → 键也能翻')) : null,
+            ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, '点方框 = 引用到输入框（v0.3.3）')
+            : stepCount > 1 ? h('div', { className: 'fk-hint', style: { marginTop: px(10), fontSize: px(12) } }, tr('hint', '← → 键也能翻 · v0.3.3')) : null,
 
         status ? h('div', { className: 'fk-status', style: { fontSize: px(12) }, 'data-tone': tone }, status) : null,
       )
