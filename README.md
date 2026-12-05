@@ -46,6 +46,16 @@ dsh plugin add "link:/path/to/onesheet"
 
 每张卡标题行右侧有「收起 / 展开」。收起的卡只剩一行标题，长会话里可以把自己不用的卡折起来，翻页和内容都还在，点「展开」原样回来。
 
+## 数学公式（LaTeX）
+
+卡片 SVG 里给 `<text>` 加 `data-tex`，渲染时会用内联的 KaTeX 转成 MathML（不加载 KaTeX CSS/字体，靠浏览器原生 MathML 排版）：
+
+```html
+<text x="30" y="100" data-tex="\sum_{i=1}^{n} x_i^2=\frac{n(n+1)(2n+1)}{6}" style="font:16px system-ui">…</text>
+```
+
+矩阵、分式、求和上下限、希腊字母、`\begin{pmatrix}` 等都可用；KaTeX 解析失败时退回自带的极简转换器，再不行就保留原文字。
+
 ## 点击与悬停
 
 带 `data-name` 的格子既会**悬停高亮**（SVG 描边变黄、items 边框变黄 + 手型光标），也会**可点击**：
