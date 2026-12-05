@@ -1583,7 +1583,7 @@ window.__ModuleLoader__.load({
     //#endregion
 
     // 面板包里读不到 package.json，版本只能手写这一处；check-cards.mjs 会拿它和 package.json 对账。
-    const VERSION = '0.4.0'
+    const VERSION = '0.4.1'
 
     const NS = 'figure-kit'
 

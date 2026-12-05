@@ -1,6 +1,6 @@
 {
   "name": "dsh-onesheet",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -14,6 +14,7 @@
     "icon.svg",
     "README.md",
     "DETAIL.md",
+    "THIRD-PARTY-NOTICES.md",
     "LICENSE",
     "docs"
   ],
