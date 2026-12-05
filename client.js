@@ -1042,16 +1042,8 @@ window.__ModuleLoader__.load({
               // data-go="k"：点它直接跳到第 k 页（历史缩略卡用它回看）
               const go = holder ? Number(holder.getAttribute('data-go') || 0) : 0
               if (go > 0) setPageRaw(go - 1)
-              // 点卡片：把引用放进输入框，不发给会话（用户自己决定要不要问）
-              const ref = '@图卡《' + (scene.title || '未命名') + '》第 ' + (safePage + 1) + ' 页' + (name ? ' · ' + name : '')
-              const how = insertIntoComposer(ref)
-              if (how === 'inserted') setQuote('')
-              else {
-                const d = composerDiag()
-                setQuote(ref + '\n[诊断] ' + Object.keys(d).map((k) => k + '=' + d[k]).join(' '))
-              }
-              setStatus(how === 'inserted' ? '已放进输入框' : how === 'copied' ? '已复制，粘贴进输入框' : '没找到输入框')
-              setTimeout(() => setStatus((now) => (now === '已放进输入框' || now === '已复制，粘贴进输入框' || now === '没找到输入框' ? '' : now)), 2600)
+              // 点卡片：把「你在看这一页的哪一格」发回会话（不写输入框、不替你发问题）
+              click(name || undefined)
             },
             role: 'button',
             tabIndex: 0,
