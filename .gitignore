@@ -1,3 +1,9 @@
 node_modules/
 card-mode.json
 *.log
+
+# Windows 保留名（heredoc 误建过 CON）
+CON
+AUX
+NUL
+PRN

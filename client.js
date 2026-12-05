@@ -346,6 +346,177 @@ window.__ModuleLoader__.load({
      *   data-say="3"     = 只在第 3 页出现；翻过去就隐藏（想常驻请用 data-step）
      * 没标这两个属性的元素一直都显示（相当于第 1 页起）。
      */
+    /**
+     * 极简 TeX → MathML（零依赖）：支持 _{}/^{}、\frac{}{}、\sqrt{}、\text{}，
+     * 以及常用符号（\cdot \times \pm \Delta \mu \Omega \le \ge \approx \sum \int）。
+     * 用法：SVG 里写 <text data-tex="V_{out}=A\cdot V_{os}">…</text>，渲染时换成 MathML。
+     */
+    function texToMathML(raw) {
+      const GREEK = {
+        alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ',
+        pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', omega: 'ω', Delta: 'Δ', Omega: 'Ω', Sigma: 'Σ',
+      }
+      const SYMBOL = {
+        cdot: '·', times: '×', pm: '±', mp: '∓', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠',
+        approx: '≈', sim: '∼', propto: '∝', to: '→', rightarrow: '→', leftarrow: '←', infty: '∞',
+        partial: '∂', nabla: '∇', degree: '°', circ: '∘', sum: '∑', int: '∫', prod: '∏',
+      }
+      const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+      function readGroup(st) {
+        while (st.i < st.src.length && /\s/.test(st.src[st.i])) st.i += 1
+        if (st.src[st.i] === '{') {
+          st.i += 1
+          const from = st.i
+          let depth = 1
+          while (st.i < st.src.length && depth > 0) {
+            if (st.src[st.i] === '{') depth += 1
+            else if (st.src[st.i] === '}') depth -= 1
+            if (depth > 0) st.i += 1
+          }
+          const inner = st.src.slice(from, st.i)
+          st.i += 1
+          return inner
+        }
+        if (st.src[st.i] === '\\') {
+          const m = /^\\[a-zA-Z]+/.exec(st.src.slice(st.i))
+          if (m) { st.i += m[0].length; return m[0] }
+        }
+        const ch = st.src[st.i] || ''
+        st.i += ch ? 1 : 0
+        return ch
+      }
+
+      function parse(text) {
+        const st = { i: 0, src: String(text || "") }
+        const nodes = []
+        let last = -1
+        const wrap = (inner) => {
+          const out = parse(inner)
+          return out.length === 1 ? out[0] : '<mrow>' + out.join('') + '</mrow>'
+        }
+        const attach = (tag, inner) => {
+          const body = wrap(inner)
+          if (last >= 0) {
+            nodes[last] = '<' + tag + '>' + nodes[last] + body + '</' + tag + '>'
+          } else {
+            nodes.push('<' + tag + '><mrow></mrow>' + body + '</' + tag + '>')
+            last = nodes.length - 1
+          }
+        }
+        while (st.i < st.src.length) {
+          const ch = st.src[st.i]
+          if (ch === '_') { st.i += 1; attach('msub', readGroup(st)); continue }
+          if (ch === '^') {
+            st.i += 1
+            const body = wrap(readGroup(st))
+            if (last >= 0 && nodes[last].indexOf('<msub>') === 0) {
+              nodes[last] = nodes[last].replace('<msub>', '<msubsup>').replace('</msub>', body + '</msubsup>')
+            } else if (last >= 0) {
+              nodes[last] = '<msup>' + nodes[last] + body + '</msup>'
+            } else {
+              nodes.push('<msup><mrow></mrow>' + body + '</msup>')
+              last = nodes.length - 1
+            }
+            continue
+          }
+          if (ch === '\\') {
+            const m = /^\\[a-zA-Z]+/.exec(st.src.slice(st.i))
+            if (m) {
+              const name = m[0].slice(1)
+              st.i += m[0].length
+              if (name === 'frac') {
+                const a = readGroup(st)
+                const b = readGroup(st)
+                nodes.push('<mfrac><mrow>' + wrap(a) + '</mrow><mrow>' + wrap(b) + '</mrow></mfrac>')
+                last = nodes.length - 1
+                continue
+              }
+              if (name === 'sqrt') {
+                const a = readGroup(st)
+                nodes.push('<msqrt><mrow>' + wrap(a) + '</mrow></msqrt>')
+                last = nodes.length - 1
+                continue
+              }
+              if (name === 'text' || name === 'mathrm') {
+                const a = readGroup(st)
+                nodes.push('<mtext>' + esc(a) + '</mtext>')
+                last = nodes.length - 1
+                continue
+              }
+              if (name === ',' || name === ';' || name === ' ') {
+                nodes.push('<mspace width="0.2em"></mspace>')
+                last = nodes.length - 1
+                continue
+              }
+              const sym = GREEK[name] || SYMBOL[name] || name
+              nodes.push('<mi>' + esc(sym) + '</mi>')
+              last = nodes.length - 1
+              continue
+            }
+            st.i += 1
+            continue
+          }
+          if (/\s/.test(ch)) { st.i += 1; continue }
+          if (/[0-9]/.test(ch)) {
+            let num = ''
+            while (st.i < st.src.length && /[0-9.]/.test(st.src[st.i])) { num += st.src[st.i]; st.i += 1 }
+            nodes.push('<mn>' + esc(num) + '</mn>')
+            last = nodes.length - 1
+            continue
+          }
+          if (/[a-zA-Z]/.test(ch)) {
+            st.i += 1
+            // 连续字母当作一个变量名（如 Vout），更接近 TeX 观感
+            let word = ch
+            while (st.i < st.src.length && /[a-zA-Z]/.test(st.src[st.i])) { word += st.src[st.i]; st.i += 1 }
+            nodes.push(word.length > 1 ? '<mi>' + esc(word) + '</mi>' : '<mi>' + esc(word) + '</mi>')
+            last = nodes.length - 1
+            continue
+          }
+          if ('=<>+-()[]'.indexOf(ch) >= 0) {
+            st.i += 1
+            nodes.push('<mo>' + esc(ch) + '</mo>')
+            last = nodes.length - 1
+            continue
+          }
+          st.i += 1
+          nodes.push('<mo>' + esc(ch) + '</mo>')
+          last = nodes.length - 1
+        }
+        return nodes
+      }
+
+      const out = parse(raw)
+      return '<math display="inline" style="font-size:1em"><mrow>' + out.join('') + '</mrow></math>'
+    }
+
+    /** 把 SVG 里带 data-tex 的 <text> 换成 foreignObject + MathML。 */
+    function typesetSvg(root) {
+      if (!root) return
+      const nodes = root.querySelectorAll('text[data-tex]')
+      nodes.forEach((node) => {
+        try {
+          const box = node.getBBox()
+          const doc = window.document
+          const foreign = doc.createElementNS('http://www.w3.org/2000/svg', 'foreignObject')
+          const own = window.getComputedStyle(node)
+          const fontSize = parseFloat(own.fontSize) || 13
+          const fill = own.fill && own.fill !== 'none' ? own.fill : 'currentColor'
+          foreign.setAttribute('x', String(box.x - 2))
+          foreign.setAttribute('y', String(box.y - 4))
+          foreign.setAttribute('width', String(Math.max(box.width + 14, 40)))
+          foreign.setAttribute('height', String(fontSize * 2))
+          const wrap = doc.createElement('div')
+          wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
+          wrap.setAttribute('style', 'display:flex;align-items:center;height:100%;font:' + fontSize + 'px system-ui;color:' + fill + ';white-space:nowrap;overflow:visible')
+          wrap.innerHTML = texToMathML(node.getAttribute('data-tex') || '')
+          foreign.appendChild(wrap)
+          node.parentNode.replaceChild(foreign, node)
+        } catch (error) { /* 量不到尺寸就保留原文 */ }
+      })
+    }
+
     function revealSvg(root, page) {
       if (!root) return
       const parse = (value) => {
@@ -844,6 +1015,8 @@ window.__ModuleLoader__.load({
           title.textContent = '点击引用：' + label
           el.insertBefore(title, el.firstChild)
         })
+        // 先把 TeX 换成 MathML（此时都还可见，getBBox 才量得到），再按页隐藏
+        typesetSvg(root)
         revealSvg(root, safePage)
         if (!root.dataset.fkHover) {
           root.dataset.fkHover = '1'
