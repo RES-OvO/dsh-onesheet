@@ -850,7 +850,27 @@ window.__ModuleLoader__.load({
           const paint = (el, on) => {
             if (!el) return
             const shape = el.querySelector('rect,ellipse,path,circle')
-            if (!shape) return
+            if (!shape) {
+              // 纯文字的行/格：加一条淡黄底带，表示「这里可以点」
+              const old = el.querySelector('[data-fk-band]')
+              if (!on) { if (old) old.remove(); return }
+              if (old) return
+              try {
+                const box = el.getBBox()
+                const rect = window.document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+                rect.setAttribute('data-fk-band', '1')
+                rect.setAttribute('x', String(box.x - 6))
+                rect.setAttribute('y', String(box.y - 3))
+                rect.setAttribute('width', String(box.width + 12))
+                rect.setAttribute('height', String(box.height + 6))
+                rect.setAttribute('rx', '6')
+                rect.setAttribute('fill', 'rgba(245,199,74,.16)')
+                rect.setAttribute('stroke', 'none')
+                rect.setAttribute('pointer-events', 'none')
+                el.insertBefore(rect, el.firstChild)
+              } catch (error) { /* getBBox 在隐藏元素上会抛，忽略 */ }
+              return
+            }
             if (on) {
               if (!shape.dataset.fkStroke) {
                 shape.dataset.fkStroke = shape.style.stroke || ''
