@@ -1102,7 +1102,9 @@ window.__ModuleLoader__.load({
                 })
                 holder = best
               }
-              const name = holder ? holder.getAttribute('data-name') : ''
+              const name = holder
+                ? (holder.getAttribute('data-name') || (holder.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 18))
+                : ''
               // data-go="k"：点它直接跳到第 k 页（历史缩略卡用它回看）
               const go = holder ? Number(holder.getAttribute('data-go') || 0) : 0
               if (go > 0) setPageRaw(go - 1)
